@@ -1,0 +1,33 @@
+[project]
+name = "eco-twin-tn"
+version = "2.0.0"
+description = "Low-cost digital twin for energy-aware order picking in a Tunisian SME warehouse (IEEE IAS TSYP14)"
+requires-python = ">=3.10,<3.13"
+license = { text = "MIT" }
+readme = "README.md"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-ra"
+filterwarnings = ["ignore::DeprecationWarning", "ignore:.*resetCache.*", "ignore:.*enablePackrat.*", "ignore:.*parseString.*"]
+
+[tool.coverage.run]
+source = ["ecotwin", "sim"]
+omit = ["sim/run_all.py"]
+
+[tool.coverage.report]
+show_missing = true
+exclude_lines = ["pragma: no cover", "if __name__ == .__main__.:"]
+
+[tool.black]
+line-length = 130
+target-version = ["py310", "py311", "py312"]
+
+[tool.ruff]
+line-length = 130
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM"]
+ignore = ["E501", "B008", "SIM108", "UP038", "E731", "B023", "SIM105", "E741", "SIM115", "B905"]

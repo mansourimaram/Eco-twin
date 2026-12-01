@@ -1,0 +1,87 @@
+{
+  "version": 1,
+  "author": "ECO-TWIN TN",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "board-esp32-devkit-c-v4", "id": "esp", "top": 0, "left": 0, "attrs": {} },
+    {
+      "type": "board-ssd1306",
+      "id": "oled",
+      "top": -162.57,
+      "left": 295.46,
+      "attrs": { "i2cAddress": "0x3c" }
+    },
+    { "type": "wokwi-potentiometer", "id": "pot", "top": 104.3, "left": 403, "attrs": {} },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btnok",
+      "top": -13,
+      "left": -297.6,
+      "attrs": { "color": "green" }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btnbad",
+      "top": 159.8,
+      "left": -278.4,
+      "attrs": { "color": "red" }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "ledok",
+      "top": 236.4,
+      "left": -265,
+      "attrs": { "color": "green" }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "ledred",
+      "top": 322.8,
+      "left": -255.4,
+      "attrs": { "color": "red" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "rok",
+      "top": 200,
+      "left": -110,
+      "attrs": { "value": "220" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "rred",
+      "top": 260,
+      "left": -110,
+      "attrs": { "value": "220" }
+    },
+    {
+      "type": "wokwi-buzzer",
+      "id": "bz",
+      "top": 271.2,
+      "left": 261,
+      "attrs": { "volume": "0.1" }
+    }
+  ],
+  "connections": [
+    [ "esp:21", "oled:SDA", "green", [ "h398.44", "v-232.91" ] ],
+    [ "esp:22", "oled:SCL", "blue", [ "h388.84", "v-204.11" ] ],
+    [ "esp:3V3", "oled:VCC", "red", [ "h283.39", "v-184.91" ] ],
+    [ "esp:GND.1", "oled:GND", "black", [ "h264.19", "v-309.71" ] ],
+    [ "esp:3V3", "pot:VCC", "red", [] ],
+    [ "esp:GND.1", "pot:GND", "black", [] ],
+    [ "pot:SIG", "esp:34", "orange", [] ],
+    [ "esp:26", "btnok:1.l", "green", [] ],
+    [ "btnok:2.l", "esp:GND.1", "black", [] ],
+    [ "esp:27", "btnbad:1.l", "red", [] ],
+    [ "btnbad:2.l", "esp:GND.1", "black", [] ],
+    [ "esp:25", "rok:1", "green", [] ],
+    [ "rok:2", "ledok:A", "green", [] ],
+    [ "ledok:C", "esp:GND.1", "black", [] ],
+    [ "esp:32", "rred:1", "red", [] ],
+    [ "rred:2", "ledred:A", "red", [] ],
+    [ "ledred:C", "esp:GND.1", "black", [] ],
+    [ "esp:33", "bz:2", "purple", [] ],
+    [ "bz:1", "esp:GND.1", "black", [] ]
+  ],
+  "dependencies": {}
+}

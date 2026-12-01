@@ -1,0 +1,190 @@
+# =====================================================================================
+# ECO-TWIN TN - single source of truth. Every constant carries a tag:
+#   SOURCE (citation, see docs/ASSUMPTIONS.md) | problem statement | ASSUMPTION [Ex] (experiment that
+#   replaces it, docs/EXPERIMENTS.md) | SETTING (software knob).
+# config.user.yaml (setup_gui.py) is merged on top for the LIVE demo only; simulations ignore it.
+# =====================================================================================
+seed: 20260                    # SETTING: master seed of every simulation / experiment
+
+broker: {host: localhost, port: 1883}   # SETTING: Mosquitto on the edge PC (or built-in broker.py)
+topic_root: ecotwin                     # SETTING: topics ecotwin/<cart>/<kind>
+cart_id: cart1                          # SETTING: carts are cart1..cartN
+
+layouts:
+  poc:        {n_aisles: 3,  faces_per_aisle: 4,  aisle_len_m: 2.4,  aisle_gap_m: 1.0}   # SETTING: 4 x 3 m PoC arena, R1..R12
+  warehouse:  {n_aisles: 10, faces_per_aisle: 20, aisle_len_m: 40.0, aisle_gap_m: 3.4}   # problem statement: rack zone 37.4 x 40 m = 1,496 m2 (~1,500 m2); 200 faces
+active_layout: poc             # SETTING: layout of the live twin / node / dashboard
+
+planner:
+  turn_penalty_m: 0.5          # ASSUMPTION [E3] metres-equivalent per aisle entry/exit
+  congestion_beta_m: 8.0       # ASSUMPTION [E3] metres-equivalent per other cart in the aisle entered (routing cost only)
+  tsp_time_limit_ms: 1000      # SETTING: live-twin OR-Tools budget (simulation uses deterministic greedy descent)
+
+orders: {lines_min: 4, lines_max: 8}   # ASSUMPTION [ERP export] lines per e-commerce order, uniform; faces uniform
+
+demo:
+  n_carts: 3                   # SETTING: simulated carts (congestion visible with >= 2)
+  start_soc: 55                # SETTING: starting SoC of cart1 (%)
+  drain_x: 300                 # SETTING: drain speed-up so the SoC rule triggers within a minute (DEMO ONLY)
+  mispick_rate_pct: 30         # SETTING: wrong-tag chance per pick (DEMO ONLY, exaggerated)
+  speed_mps: 0.5               # SETTING: PoC trolley speed
+  dwell_s: 1.5                 # SETTING: seconds at each pick
+  order_lines: 6               # SETTING: lines in the automatic first order
+  auto_order: true             # SETTING
+  open_browser: true           # SETTING
+  dashboard_port: 8501         # SETTING: first port tried (next free one used if busy)
+  uwb_noise: false             # SETTING: simulated UWB noise + Kalman (also --uwb-noise)
+
+dispatch:                      # multi-cart dispatch, order merging and battery hand-over (twin.py). Distances in metres (PoC arena values;
+                               # for the 'warehouse' layout use e.g. proximity 6, max_detour 8, max_total_detour 16)
+  proximity_m: 1.0             # SETTING: a new line is a merge candidate if within this walking distance of the cart or its remaining route
+  max_detour_m: 2.0            # SETTING: max extra metres a single merged line may add (cheapest insertion into the remaining route)
+  max_total_detour_m: 4.0      # SETTING: max extra metres all merged lines of one order may add; must also stay below a separate trip from P
+  workload_m_per_line: 1.5     # SETTING: ranking penalty (metres-equivalent) per line already pending on a cart
+  low_soc_pct: 60              # SETTING: below this a cart is flagged LOW and ranked down
+  low_soc_m_per_pct: 0.1       # SETTING: ranking penalty (metres-equivalent) per SoC point below low_soc_pct
+  critical_soc_pct: 20         # SETTING: dashboard shows a critical battery alert at or below this SoC
+  depleted_pct: 0.0            # SETTING: at or below this SoC the cart is UNAVAILABLE and its remaining lines are handed over
+  min_soc_after_pct: 5         # SETTING: a cart is only given a job if the estimated SoC at the end stays above this
+  drain_factor: 1.0            # SETTING: multiplier on the linear drain estimate (set to demo.drain_x only for the accelerated demo)
+  max_lines_per_cart: 16       # ASSUMPTION [cart design] 16 totes (same as sim.batch_lines)
+  state_timeout_s: 5.0         # SETTING: a cart with no state message for this long is OFFLINE and receives nothing
+
+soc:
+  block_below_pct: 40          # problem statement (max DoD 60 %)
+  resume_above_pct: 60         # ASSUMPTION [design choice, see E6] hysteresis so the decision never chatters
+
+battery:
+  capacity_wh: 4800            # problem statement: 24 V x 200 Ah (C20)
+  aged_capacity_wh: 2400       # ASSUMPTION [E4] end-of-life pack at 50 % of nominal (stress case)
+  voltage_v: 24                # problem statement
+  n_blocks: 2                  # problem statement: 24 V = 2 x 12 V blocks (rest-voltage table per block)
+  rated_hours: 20              # SOURCE datasheet convention: capacity at the 20 h rate
+  peukert_k: 1.25              # SOURCE Victron SmartShunt manual default for lead-acid (literature 1.1-1.3)
+  temp_c: 25                   # ASSUMPTION [E4] warehouse temperature (Tunis summer ~30-35 degC)
+  temp_coeff_per_c: 0.006      # ASSUMPTION [E4] capacity change per degC around 25 degC
+  wh_per_m: 0.28               # ASSUMPTION [E4] calibrated so S0 mean peak DoD ~80 % (baseline INPUT)
+  charge_to_pct: 80            # ASSUMPTION [E4] opportunity charge target (bulk phase)
+  charge_rate_pct_per_min: 0.33  # ASSUMPTION [E4] ~C/5 bulk charge; stress sweep 0.17-1.0
+  charge_efficiency: 0.80      # ASSUMPTION [E4] grid -> battery round trip
+  hard_floor_pct: 5            # ASSUMPTION without the rule the cart runs until the discharge indicator locks it
+  days_per_year: 300           # problem statement
+  calendar_life_years: 6       # ASSUMPTION flooded deep-cycle calendar-life cap
+  cycle_life:
+    n_ref: 1200                # SOURCE Trojan T-105 datasheet: 1,200 cycles @ 50 % DoD
+    dod_ref_pct: 50            # SOURCE Trojan T-105 datasheet (reference DoD)
+    exponent: 0.9              # SOURCE fit to IEC 60254-1 ratios (x1.2 @80 %, x1.8 @50 %, x3.0 @30 % DoD)
+    n_max: 10000               # ASSUMPTION cap for very shallow cycles
+  sensitivity:
+    n_ref: [800, 1600]         # SETTING: sensitivity range (T-105 RE quotes 1,600 @ 50 %)
+    exponent: [0.7, 1.2]       # SETTING: sensitivity range
+
+uwb:                           # SIMULATION ONLY until E1
+  sigma_los_m: 0.10            # SOURCE Qorvo DW1000 datasheet: "precision of 10 cm"
+  p_nlos_base: 0.05            # ASSUMPTION [E1]
+  p_nlos_rack: 0.40            # ASSUMPTION [E1] anchor-tag line crossing a metal rack
+  nlos_bias_mean_m: 0.30       # ASSUMPTION [E1]
+  nlos_tail_scale_m: 0.10      # ASSUMPTION [E1]
+  nlos_tail_df: 3.0            # ASSUMPTION [E1] Student-t degrees of freedom
+  p_dropout: 0.05              # ASSUMPTION [E1]
+  max_range_m: 40.0            # ASSUMPTION [E1]
+  rate_hz: 5                   # SETTING: node publishes at 5 Hz
+  requirement_m: [0.20, 0.40]  # problem statement: 20-40 cm accuracy
+
+rfid:                          # replaces the old fixed rfid_detect = 0.90
+  p_max: 0.99                  # ASSUMPTION [E2]
+  d50_m: 0.8                   # ASSUMPTION [E2] distance where read probability halves
+  slope_m: 0.12                # ASSUMPTION [E2]
+  orient_loss: 0.5             # ASSUMPTION [E2] loss at 90 deg
+  density_coeff: 0.05          # ASSUMPTION [E2] per extra tag in the field
+  cross_coeff: 0.10            # ASSUMPTION [E2] cross-read factor x (distance / face spacing)
+  cross_max: 0.5               # ASSUMPTION [E2]
+  retries: 1                   # SETTING: one re-scan when nothing is read
+  read_time_s: 1.0             # ASSUMPTION [E5] scan time per stop
+  retry_s: 2.0                 # ASSUMPTION [E5]
+  detectable_share: 0.85       # ASSUMPTION [E5] share of mispicks that are wrong-LOCATION
+  false_alarm_s: 10            # ASSUMPTION [E5] time to verify a false alarm
+  operating_point: {d_m: 0.4, theta_deg: 30, n_tags: 3}   # ASSUMPTION [E2] reader geometry on the cart
+  sensitivity_p_mispick: [0.01, 0.015, 0.02, 0.025, 0.03]   # SETTING: poster range 1-3 %
+  sensitivity_reps: 10         # SETTING
+
+sim:
+  replications: 30             # SETTING
+  shift_h: 8                   # problem statement
+  pickers: 6                   # problem statement
+  speed_mps: 0.9               # ASSUMPTION [time study] calibrated so S0 ~ 40 lines/picker-hour (baseline INPUT)
+  pick_time_s: 42              # ASSUMPTION [time study] calibrated so S0 ~ 50 % travel time (baseline INPUT)
+  pack_time_s: 20              # ASSUMPTION [time study] per order
+  batch_lines: 16              # ASSUMPTION [cart design] 16 totes
+  pool_size: 30                # ASSUMPTION [ERP] open orders visible to the batcher
+  congestion_gamma: 0.15       # ASSUMPTION [E3] +15 % travel time per other cart in the aisle
+  p_block: 0.30                # ASSUMPTION [E3] chance an occupied aisle cannot be passed
+  block_wait_s: 20             # ASSUMPTION [E3]
+  p_mispick: 0.02              # problem statement (~2 %); swept 1-3 % in E5
+  packing_detect: 0.0          # ASSUMPTION [baseline time study] mispicks caught at packing today
+  rework_s: 20                 # ASSUMPTION [E5]
+
+stress:
+  replications: 12             # SETTING (>= 12 so the exact Wilcoxon test can reach Holm p < 0.05)
+  pickers: [4, 6, 8, 10, 12]   # SETTING
+  aisles: [6, 8, 10, 12]       # SETTING
+  p_block: [0.0, 0.3, 0.6, 0.9]  # SETTING
+  capacity_wh: [4800, 2400]    # SETTING
+  charge_rate_pct_per_min: [0.17, 0.33, 1.0]  # SETTING
+  matter_threshold_pct: 1.0    # SETTING: "matters" = |change| > 1 % and Holm p < 0.05
+
+impact:
+  horizon_years: 5             # SETTING (challenge brief)
+  discount_rate: 0.10          # ASSUMPTION nominal discount rate, Tunisian SME
+  demand_lines_per_year: null  # SETTING: null -> pickers x shift x days x S0 lines/h (fixed demand)
+  wage_tnd_per_month: 554.736  # SOURCE SMIG 2026, 48 h regime (decree 2026-67) - floor
+  employer_charges: 0.2057     # ASSUMPTION [payroll] CNSS employer share + accident insurance
+  hours_per_month: 208         # SOURCE labour code, 48 h regime
+  labour_value_share: 1.0      # ASSUMPTION [management decision] saved hours redeployed
+  tariff_tnd_per_kwh:
+    night: 0.232               # SOURCE STEG MT night 222 + 10 millimes
+    day: 0.300                 # SOURCE STEG MT day 290 + 10 millimes
+  night_charge_share: 0.8      # ASSUMPTION [E4]
+  battery_pack_price_tnd: 2400 # ASSUMPTION [quote] 2 x 12 V 200 Ah flooded blocks
+  battery_install_tnd: 100     # ASSUMPTION [quote]
+  mispick_basis: line          # ASSUMPTION [ERP] "~2 % mispicks" = 2 % of LINES (per-order reading also reported)
+  return_share: 0.5            # ASSUMPTION [ERP] delivered mispicks ending in a return (COD)
+  return_cost_tnd: 16          # ASSUMPTION [courier invoices] return + re-delivery, Greater Tunis
+  mispick_handling_tnd: 2      # ASSUMPTION [ERP] customer service + restocking
+  return_marginal_km: 5        # ASSUMPTION extra km per return in a multi-drop round
+  van_kgco2_per_km: 0.25       # ASSUMPTION light commercial vehicle
+  grid_kgco2_per_kwh: 0.560    # SOURCE Ember / Energy Institute via OWID: Tunisia 2024 = 560 g/kWh
+  battery_kgco2_per_pack: 150  # ASSUMPTION embodied CO2 of one pack
+  system_power_w: {per_cart: 4.0, per_anchor: 1.0, edge_pc: 15.0}   # ASSUMPTION [E4]
+  n_anchors: 8                 # ASSUMPTION [E1] from results/e1_uwb_summary.md
+  system_hours_per_year: 8760  # ASSUMPTION anchors + edge PC 24/7
+  bom_tnd:
+    esp32_devkit:       {qty: 6,   unit: 35}    # ASSUMPTION [quotes]
+    uwb_tag_dwm3000:    {qty: 6,   unit: 120}   # ASSUMPTION [quotes]
+    uwb_anchor_dwm3000: {qty: 8,   unit: 160}   # ASSUMPTION [quotes]
+    uhf_reader_module:  {qty: 6,   unit: 350}   # ASSUMPTION [quotes]
+    uhf_antenna:        {qty: 6,   unit: 90}    # ASSUMPTION [quotes]
+    ina219_shunt:       {qty: 6,   unit: 25}    # ASSUMPTION [quotes]
+    enclosure_cabling:  {qty: 6,   unit: 60}    # ASSUMPTION [quotes]
+    uhf_shelf_tags:     {qty: 220, unit: 0.8}   # ASSUMPTION [quotes]
+    edge_pc:            {qty: 1,   unit: 1500}  # ASSUMPTION [quotes]
+    wifi_ap:            {qty: 1,   unit: 250}   # ASSUMPTION [quotes]
+  installation_tnd: 3000       # ASSUMPTION [quotes]
+  software_tnd: 0              # SETTING: open source
+  maintenance_share: 0.10      # ASSUMPTION per year, of hardware CAPEX
+  cases:
+    pessimistic: 0.5           # SETTING (50 % realised)
+    base: 1.0                  # SETTING
+    optimistic: 1.0            # SETTING: plus favourable end of each uncertain input
+  monte_carlo_draws: 1000      # SETTING
+  uncertain:
+    realisation: [0.5, 1.0]               # ASSUMPTION uncertainty range
+    wage_tnd_per_month: [554.736, 900]    # ASSUMPTION uncertainty range
+    return_share: [0.2, 0.8]              # ASSUMPTION uncertainty range
+    return_cost_tnd: [10, 25]             # ASSUMPTION uncertainty range
+    return_marginal_km: [2, 15]           # ASSUMPTION uncertainty range
+    battery_pack_price_tnd: [1800, 3200]  # ASSUMPTION uncertainty range
+    grid_kgco2_per_kwh: [0.467, 0.565]    # SOURCE range: lowcarbonpower 467 to Ember 560
+    discount_rate: [0.07, 0.14]           # ASSUMPTION uncertainty range
+    capex_factor: [0.8, 1.5]              # ASSUMPTION uncertainty range
+    battery_life_factor: [0.7, 1.3]       # ASSUMPTION uncertainty range

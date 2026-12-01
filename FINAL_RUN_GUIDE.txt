@@ -1,0 +1,30 @@
+ECO-TWIN TN - FINAL RUN GUIDE (Windows)
+
+1. Extract the ZIP to C:\eco-twin-tn-final
+2. Open PowerShell in that folder.
+3. Run:
+   python -m venv .venv
+   Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+   .\.venv\Scripts\Activate.ps1
+   python -m pip install --upgrade pip
+   python -m pip install -r requirements-dev.txt
+   python doctor.py
+   python -m pytest -q
+   python start_demo.py
+4. Open http://localhost:8501 if the browser does not open automatically.
+5. Stop everything with Ctrl+C in the launcher window.
+
+The dashboard now displays live MQTT status, cart positions, battery SoC,
+AS-IS vs TO-BE routes, routing savings, RFID/mispick events, battery alerts,
+replanning events, and order controls.
+
+
+--- Multi-cart dispatch, order merging, battery hand-over (added) ---
+* Sidebar "Target cart" = Auto sends the order to ecotwin/auto/order; CLI: python send_order.py --random 4 --cart auto
+* A busy cart absorbs new lines that overlap its remaining aisles or are close (config.yaml -> dispatch: proximity_m,
+  max_detour_m, max_total_detour_m). Lines keep their order id; the map labels them and the Orders table traces them.
+* Anything else goes to the best idle cart: walking distance + workload + battery (dispatch.workload_m_per_line, low_soc_*).
+* Sidebar "Drain battery to 0 %" forces a cart to 0 %: it becomes UNAVAILABLE and its UNPICKED lines move to the best other cart.
+  The SoC rule (block below 40 %) now also hands the cart's unpicked lines over instead of dropping them.
+* Map: scroll = zoom, drag = pan, "Reset view" button. Route view switch: TO-BE / AS-IS / Compare (also drives the zone chart).
+* Tests: python -m pytest -q tests/test_dispatch.py

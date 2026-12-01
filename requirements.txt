@@ -1,0 +1,14 @@
+# Runtime dependencies - versions tested together on Python 3.10-3.12 (Windows 10/11, Ubuntu).
+numpy==1.26.4
+scipy==1.13.1
+pandas==2.2.2
+simpy==4.1.1
+ortools==9.11.4210
+networkx==3.3
+PyYAML==6.0.2
+matplotlib==3.8.4
+plotly==5.24.1
+streamlit==1.39.0
+pyarrow==17.0.0          # pinned: newer pyarrow needs NumPy 2 and breaks st.dataframe with numpy 1.26
+paho-mqtt==2.1.0
+amqtt==0.11.0
